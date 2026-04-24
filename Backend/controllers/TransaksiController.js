@@ -5,6 +5,16 @@ import PotonganGaji from "../models/PotonganGajiModel.js";
 import moment from "moment";
 import "moment/locale/id.js";
 
+const validatePositiveAmount = (value, label) => {
+  const numericValue = Number(value);
+
+  if (!Number.isFinite(numericValue) || numericValue <= 0) {
+    return `${label} harus berupa angka positif`;
+  }
+
+  return null;
+};
+
 // method untuk menampilkan semua Data Kehadiran
 export const viewDataKehadiran = async (req, res) => {
   let resultDataKehadiran = [];
@@ -185,6 +195,12 @@ export const deleteDataKehadiran = async (req, res) => {
 // method untuk create data potongan gaji
 export const createDataPotonganGaji = async (req, res) => {
   const { id, potongan, jml_potongan } = req.body;
+  const validationError = validatePositiveAmount(jml_potongan, "Jumlah potongan");
+
+  if (validationError) {
+    return res.status(400).json({ msg: validationError });
+  }
+
   try {
     const nama_potongan = await PotonganGaji.findOne({
       where: {
@@ -197,7 +213,7 @@ export const createDataPotonganGaji = async (req, res) => {
       await PotonganGaji.create({
         id: id,
         potongan: potongan,
-        jml_potongan: jml_potongan.toLocaleString(),
+        jml_potongan: Number(jml_potongan),
       });
       res.json({ msg: "Tambah Data Potongan Gaji Berhasil" });
     }
@@ -235,6 +251,12 @@ export const viewDataPotonganByID = async (req, res) => {
 
 // method untuk update Data Potongan
 export const updateDataPotongan = async (req, res) => {
+  const validationError = validatePositiveAmount(req.body.jml_potongan, "Jumlah potongan");
+
+  if (validationError) {
+    return res.status(400).json({ msg: validationError });
+  }
+
   try {
     await PotonganGaji.update(req.body, {
       where: {

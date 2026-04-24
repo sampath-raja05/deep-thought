@@ -6,11 +6,13 @@ import { FaRegEdit, FaPlus } from 'react-icons/fa';
 import { BsTrash3 } from 'react-icons/bs';
 import { useDispatch, useSelector } from 'react-redux';
 import Swal from 'sweetalert2';
-import { deleteDataPegawai, getDataPegawai, getMe } from '../../../../config/redux/action';
+import { deleteDataPegawai, getDataJabatan, getDataPegawai, getMe } from '../../../../config/redux/action';
 import { BiSearch } from 'react-icons/bi';
 import { MdKeyboardDoubleArrowLeft, MdKeyboardDoubleArrowRight, MdOutlineKeyboardArrowDown } from 'react-icons/md';
+import { formatDisplayDate } from '../../../../shared/utils/date';
 
 const ITEMS_PER_PAGE = 4;
+const currencyFormatter = new Intl.NumberFormat('id-ID');
 
 const DataPegawai = () => {
     const [currentPage, setCurrentPage] = useState(1);
@@ -20,21 +22,34 @@ const DataPegawai = () => {
     const navigate = useNavigate();
     const { isError, user } = useSelector((state) => state.auth);
     const { dataPegawai } = useSelector((state) => state.dataPegawai);
+    const { dataJabatan } = useSelector((state) => state.dataJabatan);
 
-    const totalPages = Math.ceil(dataPegawai.length / ITEMS_PER_PAGE);
+    const salaryLookup = dataJabatan.reduce((result, item) => {
+        result[item.nama_jabatan] = item.gaji_pokok;
+        return result;
+    }, {});
 
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    const endIndex = startIndex + ITEMS_PER_PAGE;
+    const enrichedDataPegawai = dataPegawai.map((pegawai) => ({
+        ...pegawai,
+        salary: salaryLookup[pegawai.jabatan] || 0,
+    }));
 
-    const filteredDataPegawai = dataPegawai.filter((pegawai) => {
-        const { nama_pegawai, status } = pegawai;
+    const filteredDataPegawai = enrichedDataPegawai.filter((pegawai) => {
+        const { nama_pegawai, status, jabatan } = pegawai;
         const keyword = searchKeyword.toLowerCase();
         const statusKeyword = filterStatus.toLowerCase();
         return (
-            nama_pegawai.toLowerCase().includes(keyword) &&
+            (nama_pegawai.toLowerCase().includes(keyword) ||
+                jabatan.toLowerCase().includes(keyword)) &&
             (filterStatus === '' || status.toLowerCase() === statusKeyword)
         );
     });
+
+    const totalPages = Math.max(1, Math.ceil(filteredDataPegawai.length / ITEMS_PER_PAGE));
+
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    const paginatedDataPegawai = filteredDataPegawai.slice(startIndex, endIndex);
 
     const goToPrevPage = () => {
         if (currentPage > 1) {
@@ -84,6 +99,7 @@ const DataPegawai = () => {
 
     useEffect(() => {
         dispatch(getDataPegawai(startIndex, endIndex));
+        dispatch(getDataJabatan());
     }, [dispatch, startIndex, endIndex]);
 
     useEffect(() => {
@@ -98,6 +114,39 @@ const DataPegawai = () => {
             navigate('/dashboard');
         }
     }, [isError, user, navigate]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchKeyword, filterStatus]);
+
+    const exportEmployeeCsv = () => {
+        const rows = filteredDataPegawai.map((pegawai) => ({
+            Name: pegawai.nama_pegawai,
+            Designation: pegawai.jabatan,
+            Department: pegawai.status,
+            Salary: pegawai.salary,
+        }));
+
+        const header = ['Name', 'Designation', 'Department', 'Salary'];
+        const csvContent = [
+            header.join(','),
+            ...rows.map((row) =>
+                header
+                    .map((column) => `"${String(row[column] ?? '').replace(/"/g, '""')}"`)
+                    .join(',')
+            ),
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'employee-list.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    };
 
     const paginationItems = () => {
         const items = [];
@@ -147,14 +196,19 @@ const DataPegawai = () => {
     return (
         <Layout>
             <Breadcrumb pageName="Data Pegawai" />
-            <Link to="/data-pegawai/form-data-pegawai/add">
-                <ButtonOne>
-                    <span>Tambah Pegawai</span>
-                    <span>
-                        <FaPlus />
-                    </span>
+            <div className="flex flex-col gap-3 md:flex-row">
+                <Link to="/data-pegawai/form-data-pegawai/add">
+                    <ButtonOne>
+                        <span>Tambah Pegawai</span>
+                        <span>
+                            <FaPlus />
+                        </span>
+                    </ButtonOne>
+                </Link>
+                <ButtonOne onClick={exportEmployeeCsv}>
+                    <span>Download CSV</span>
                 </ButtonOne>
-            </Link>
+            </div>
             <div className="rounded-sm border border-stroke bg-white px-5 pt-6 pb-2.5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5 xl:pb-1 mt-6">
                 <div className="flex justify-between items-center mt-4 flex-col md:flex-row md:justify-between">
                     <div className="relative flex-1 md:mr-2 mb-4 md:mb-0">
@@ -187,23 +241,25 @@ const DataPegawai = () => {
                     </div>
                 </div>
 
-                <div className="max-w-full overflow-x-auto py-4">
-                    <table className="w-full table-auto">
+                <div className="hidden md:block max-w-full overflow-x-auto py-4">
+                    <table className="w-full table-auto min-w-[1100px]">
                         <thead>
                             <tr className="bg-gray-2 text-left dark:bg-meta-4">
                                 <th className="py-4 px-4 font-medium text-black dark:text-white xl:pl-11">No</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white xl:pl-11">Photo</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white xl:pl-11">NIK</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white">Nama Pegawai</th>
+                                <th className="py-4 px-4 font-medium text-black dark:text-white">Designation</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white">Jenis Kelamin</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white">Tanggal Masuk</th>
+                                <th className="py-4 px-4 font-medium text-black dark:text-white">Salary</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white">Status</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white">Hak Akses</th>
                                 <th className="py-4 px-4 font-medium text-black dark:text-white">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredDataPegawai.slice(startIndex, endIndex).map((data, index) => {
+                            {paginatedDataPegawai.map((data, index) => {
                                 return (
                                     <tr key={data.id}>
                                         <td className="border-b border-[#eee] py-5 px-4 dark:border-strokedark">
@@ -223,10 +279,16 @@ const DataPegawai = () => {
                                             <p className="text-black dark:text-white">{data.nama_pegawai}</p>
                                         </td>
                                         <td className="border-b border-[#eee] py-5 px-4 dark:border-strokedark">
+                                            <p className="text-black dark:text-white">{data.jabatan}</p>
+                                        </td>
+                                        <td className="border-b border-[#eee] py-5 px-4 dark:border-strokedark">
                                             <p className="text-black dark:text-white">{data.jenis_kelamin}</p>
                                         </td>
                                         <td className="border-b border-[#eee] py-5 px-4 dark:border-strokedark">
-                                            <p className="text-black dark:text-white">{data.tanggal_masuk}</p>
+                                            <p className="text-black dark:text-white">{formatDisplayDate(data.tanggal_masuk)}</p>
+                                        </td>
+                                        <td className="border-b border-[#eee] py-5 px-4 dark:border-strokedark">
+                                            <p className="text-black dark:text-white">Rp. {currencyFormatter.format(data.salary)}</p>
                                         </td>
                                         <td className="border-b border-[#eee] py-5 px-4 dark:border-strokedark">
                                             <p className="text-black dark:text-white">{data.status}</p>
@@ -253,6 +315,44 @@ const DataPegawai = () => {
                             })}
                         </tbody>
                     </table>
+                </div>
+
+                <div className="space-y-4 py-4 md:hidden">
+                    {paginatedDataPegawai.map((data) => (
+                        <div key={data.id} className="rounded border border-stroke p-4 dark:border-strokedark">
+                            <div className="mb-3 flex items-center gap-3">
+                                <div className="h-14 w-14 overflow-hidden rounded-full">
+                                    <img src={`http://localhost:5000/images/${data.photo}`} alt="Photo Profil" />
+                                </div>
+                                <div>
+                                    <p className="font-medium text-black dark:text-white">{data.nama_pegawai}</p>
+                                    <p className="text-sm text-bodydark2">{data.jabatan}</p>
+                                </div>
+                            </div>
+                            <div className="space-y-1 text-sm text-black dark:text-white">
+                                <p>NIK: {data.nik}</p>
+                                <p>Jenis Kelamin: {data.jenis_kelamin}</p>
+                                <p>Tanggal Masuk: {formatDisplayDate(data.tanggal_masuk)}</p>
+                                <p>Salary: Rp. {currencyFormatter.format(data.salary)}</p>
+                                <p>Status: {data.status}</p>
+                                <p>Hak Akses: {data.hak_akses}</p>
+                            </div>
+                            <div className="mt-4 flex items-center space-x-3.5">
+                                <Link
+                                    to={`/data-pegawai/form-data-pegawai/edit/${data.id}`}
+                                    className="hover:text-black"
+                                >
+                                    <FaRegEdit className="text-primary text-xl hover:text-black dark:hover:text-white" />
+                                </Link>
+                                <button
+                                    onClick={() => onDeletePegawai(data.id)}
+                                    className="hover:text-black"
+                                >
+                                    <BsTrash3 className="text-danger text-xl hover:text-black dark:hover:text-white" />
+                                </button>
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
                 <div className="flex justify-between items-center mt-4 flex-col md:flex-row md:justify-between">

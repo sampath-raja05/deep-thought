@@ -39,6 +39,24 @@ const FormEditDataJabatan = () => {
 
     const updateDataJabatan = async (e) => {
         e.preventDefault();
+
+        const fields = [
+            { label: 'Gaji Pokok', value: gajiPokok },
+            { label: 'Tunjangan Transport', value: tjTransport },
+            { label: 'Uang Makan', value: uangMakan },
+        ];
+
+        const invalidField = fields.find(({ value }) => Number(value) <= 0 || Number.isNaN(Number(value)));
+
+        if (invalidField) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: `${invalidField.label} harus berupa angka positif`
+            });
+            return;
+        }
+
         try {
             const formData = new FormData();
             formData.append('nama_jabatan', namaJabatan);
@@ -118,6 +136,7 @@ const FormEditDataJabatan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='gajiPokok'
                                             name='gajiPokok'
                                             value={gajiPokok}
@@ -136,6 +155,7 @@ const FormEditDataJabatan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='tjTransport'
                                             name='tjTransport'
                                             value={tjTransport}
@@ -152,6 +172,7 @@ const FormEditDataJabatan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='uangMakan'
                                             name='uangMakan'
                                             value={uangMakan}

@@ -2,6 +2,24 @@ import DataJabatan from "../models/DataJabatanModel.js";
 import DataPegawai from "../models/DataPegawaiModel.js";
 import { Op } from "sequelize";
 
+const validatePositiveAmount = (value, label) => {
+    const numericValue = Number(value);
+
+    if (!Number.isFinite(numericValue) || numericValue <= 0) {
+        return `${label} harus berupa angka positif`;
+    }
+
+    return null;
+};
+
+const validateSalaryPayload = ({ gaji_pokok, tj_transport, uang_makan }) => {
+    return (
+        validatePositiveAmount(gaji_pokok, "Gaji pokok") ||
+        validatePositiveAmount(tj_transport, "Tunjangan transport") ||
+        validatePositiveAmount(uang_makan, "Uang makan")
+    );
+};
+
 // menampilkan semua data jabatan
 export const getDataJabatan = async (req, res) => {
     try {
@@ -56,6 +74,12 @@ export const createDataJabatan = async (req, res) => {
     const {
         id_jabatan, nama_jabatan, gaji_pokok, tj_transport, uang_makan
     } = req.body;
+
+    const validationError = validateSalaryPayload({ gaji_pokok, tj_transport, uang_makan });
+    if (validationError) {
+        return res.status(400).json({ msg: validationError });
+    }
+
     try {
         if (req.hak_akses === "admin") {
             await DataJabatan.create({
@@ -94,6 +118,12 @@ export const updateDataJabatan = async (req, res) => {
         });
         if (!jabatan) return res.status(404).json({ msg: "Data tidak ditemukan" });
         const { nama_jabatan, gaji_pokok, tj_transport, uang_makan } = req.body;
+
+        const validationError = validateSalaryPayload({ gaji_pokok, tj_transport, uang_makan });
+        if (validationError) {
+            return res.status(400).json({ msg: validationError });
+        }
+
         if (req.hak_akses === "admin") {
             await DataJabatan.update({
                 nama_jabatan, gaji_pokok, tj_transport, uang_makan

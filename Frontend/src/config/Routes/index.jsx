@@ -25,6 +25,7 @@ import {
   DataPegawai,
   DataJabatan,
   DataKehadiran,
+  OvertimeEntry,
   DataGaji,
   LaporanGaji,
   LaporanAbsensi,
@@ -95,6 +96,10 @@ const AppRoutes = () => {
       <Route
         path='/data-potongan/form-data-potongan/edit/:id'
         element={<FormEditDataPotongan />} />
+      <Route
+        path='/data-lembur'
+        element={<OvertimeEntry />}
+      />
       <Route
         path='/data-gaji'
         element={<DataGaji />}

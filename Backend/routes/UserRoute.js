@@ -44,6 +44,10 @@ import {
     viewDataGajiPegawaiByMonth,
     viewDataGajiPegawaiByYear
 } from "../controllers/TransaksiController.js";
+import {
+    createOvertimeEntry,
+    getOvertimeEntries
+} from "../controllers/OvertimeController.js";
 
 import {
     viewLaporanAbsensiPegawaiByMonth,
@@ -103,6 +107,9 @@ router.get('/data_gaji_pegawai', viewDataGajiPegawai);
 router.get('/data_gaji/name/:name', verifyUser, viewDataGajiByName);
 router.get('/data_gaji_pegawai/month/:month', viewDataGajiPegawaiByMonth);
 router.get('/data_gaji_pegawai/year/:year', viewDataGajiPegawaiByYear);
+// Data Lembur
+router.get('/overtime_entries', verifyUser, adminOnly, getOvertimeEntries);
+router.post('/overtime_entries', verifyUser, adminOnly, createOvertimeEntry);
 
 /* ====  Laporan  ==== */
 // laporan Gaji Pegawai

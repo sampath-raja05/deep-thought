@@ -20,6 +20,16 @@ const FormEditDataPotongan = () => {
 
     const updateDataPotongan = async (e) => {
         e.preventDefault();
+
+        if (Number(jmlPotongan) <= 0 || Number.isNaN(Number(jmlPotongan))) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: 'Jumlah potongan harus berupa angka positif'
+            });
+            return;
+        }
+
         try {
             const formData = new FormData();
             formData.append('potongan', potongan);
@@ -114,6 +124,7 @@ const FormEditDataPotongan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='jmlPotongan'
                                             name='jmlPotongan'
                                             value={jmlPotongan}

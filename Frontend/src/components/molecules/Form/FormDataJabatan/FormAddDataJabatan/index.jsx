@@ -25,8 +25,35 @@ const FormAddDataJabatan = () => {
     const navigate = useNavigate();
     const { isError, user } = useSelector((state) => state.auth);
 
+    const validatePositiveAmounts = () => {
+        const fields = [
+            { label: 'Gaji Pokok', value: gajiPokok },
+            { label: 'Tunjangan Transport', value: tjTransport },
+            { label: 'Uang Makan', value: uangMakan },
+        ];
+
+        const invalidField = fields.find(({ value }) => Number(value) <= 0 || Number.isNaN(Number(value)));
+
+        if (invalidField) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: `${invalidField.label} harus berupa angka positif`,
+                confirmButtonText: 'Ok',
+            });
+            return false;
+        }
+
+        return true;
+    };
+
     const submitDataJabatan = (e) => {
         e.preventDefault();
+
+        if (!validatePositiveAmounts()) {
+            return;
+        }
+
         const newFormData = new FormData();
         newFormData.append('nama_jabatan', namaJabatan);
         newFormData.append('gaji_pokok', gajiPokok);
@@ -126,6 +153,7 @@ const FormAddDataJabatan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='gajiPokok'
                                             name='gajiPokok'
                                             value={gajiPokok}
@@ -144,6 +172,7 @@ const FormAddDataJabatan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='tjTransport'
                                             name='tjTransport'
                                             value={tjTransport}
@@ -160,6 +189,7 @@ const FormAddDataJabatan = () => {
                                         </label>
                                         <input
                                             type='number'
+                                            min='1'
                                             id='uangMakan'
                                             name='uangMakan'
                                             value={uangMakan}
